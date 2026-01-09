@@ -45,6 +45,10 @@ RUN apt-get update && apt-get install -y \
     libmagic-dev \
     postgresql-client \
     binwalk \
+    bc \
+    netcat \
+    socat \
+    snmp \
     && rm -rf /var/lib/apt/lists/*
 
 # Install Python packages for API and FirmAE scripts
@@ -72,7 +76,7 @@ RUN chmod +x *.sh && ./download.sh && mv binaries/* /opt/firmae_binaries/
 # Set final working directory
 WORKDIR /work/FirmAE
 
-# Copy FirmAE source again (though it will be mounted over, this is good for standalone use)
+# Copy FirmAE source again
 COPY . .
 
 # Set environment variables

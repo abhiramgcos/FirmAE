@@ -40,6 +40,25 @@ FIRMWARE_DIR = "/tmp/firmae_firmware"
 os.makedirs(FIRMWARE_DIR, exist_ok=True)
 
 # =========================
+# Helpers
+# =========================
+
+def get_brand_from_filename(filename: str) -> str:
+    filename = filename.lower()
+    brands = [
+        "tplink", "dlink", "netgear", "asus", "trendnet", "belkin",
+        "linksys", "buffalo", "zyxel", "edimax", "huawei", "cisco",
+        "tp-link", "d-link"
+    ]
+    for brand in brands:
+        if brand in filename:
+            # Normalize common names
+            if brand == "tp-link": return "tplink"
+            if brand == "d-link": return "dlink"
+            return brand
+    return "unknown"
+
+# =========================
 # Worker
 # =========================
 
@@ -63,15 +82,20 @@ def job_worker():
                     raise RuntimeError("Request not found in DB")
 
                 firmware_path = row[6]  # firmware column
-
-                if not firmware_path or not os.path.exists(firmware_path):
-                    raise RuntimeError("Firmware file not found")
+                filename = os.path.basename(firmware_path)
+                
+                # Detect brand from filename (skipping the UUID prefix)
+                brand_hint = "auto"
+                if "_" in filename:
+                    original_name = filename.split("_", 1)[1]
+                    brand_hint = get_brand_from_filename(original_name)
+                    add_log(request_id, f"Detected brand hint: {brand_hint}")
 
                 cmd = [
                     "sudo",
                     "./run.sh",
                     "-a",
-                    "auto",
+                    brand_hint,
                     firmware_path
                 ]
 
@@ -90,8 +114,18 @@ def job_worker():
                     process.kill()
                     raise TimeoutError("FirmAE execution timed out")
 
+                # Log output for debugging
+                if stdout:
+                    for line in stdout.splitlines():
+                        if line.strip():
+                            add_log(request_id, f"STDOUT: {line.strip()}")
+                if stderr:
+                    for line in stderr.splitlines():
+                        if line.strip():
+                            add_log(request_id, f"STDERR: {line.strip()}")
+
                 if process.returncode != 0:
-                    raise RuntimeError(stderr.strip())
+                    raise RuntimeError(stderr.strip() or "Process returned non-zero exit code")
 
                 update_request(
                     request_id,
@@ -155,7 +189,8 @@ def analyze_firmware(
         )
 
     request_id = str(uuid.uuid4())
-    firmware_path = f"{FIRMWARE_DIR}/{request_id}.bin"
+    original_filename = file.filename if file else "firmware.bin"
+    firmware_path = f"{FIRMWARE_DIR}/{request_id}_{original_filename}"
 
     if file:
         with open(firmware_path, "wb") as f:

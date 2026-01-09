@@ -14,7 +14,8 @@ from api.db import (
     update_request,
     fetch_request,
     fetch_all_requests,
-    fetch_logs
+    fetch_logs,
+    add_log
 )
 
 # =========================

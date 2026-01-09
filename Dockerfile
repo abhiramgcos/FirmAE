@@ -32,6 +32,9 @@ RUN apt-get update && apt-get install -y \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Python packages for API
+RUN pip3 install --no-cache-dir fastapi uvicorn requests python-multipart
+
 # Set working directory
 WORKDIR /FirmAE
 
